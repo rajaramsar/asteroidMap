@@ -3,6 +3,9 @@
  *
  * A stunning 3D visualization of asteroids in our solar system,
  * connected like constellations, with real orbital mechanics.
+ *
+ * Orbital data sourced from NASA JPL Solar System Dynamics
+ * https://ssd.jpl.nasa.gov/
  */
 
 import * as THREE from 'three';
@@ -16,7 +19,6 @@ import {
   julianDateToDate,
   calculatePosition,
   generateOrbitPath,
-  EARTH_ELEMENTS,
   J2000
 } from './lib/orbitalMechanics.js';
 
@@ -27,6 +29,11 @@ import {
   getAsteroidById
 } from './data/asteroids.js';
 
+import {
+  planets,
+  asteroidBelt
+} from './data/planets.js';
+
 // ============================================
 // CONFIGURATION
 // ============================================
@@ -34,30 +41,24 @@ import {
 const CONFIG = {
   // Scale factors for visualization
   scale: {
-    distance: 15,      // AU to scene units
-    asteroidSize: 0.08,
-    sunSize: 0.5,
-    earthSize: 0.15
+    distance: 8,       // AU to scene units (reduced for better view)
+    asteroidSize: 0.06,
+    sunSize: 0.8,
+    planetSizeMultiplier: 1.5
   },
 
   // Visual settings
   bloom: {
-    strength: 1.5,
+    strength: 1.2,
     radius: 0.4,
     threshold: 0.2
-  },
-
-  // Animation
-  animation: {
-    orbitSpeed: 0.001,
-    rotationSpeed: 0.0002
   },
 
   // Colors
   colors: {
     sun: 0xffdd00,
-    earth: 0x4fa5ff,
-    background: 0x000005
+    background: 0x000005,
+    asteroidBelt: 0x8b7355
   },
 
   // Starfield
@@ -85,10 +86,14 @@ const state = {
   showConnections: true,
   showLabels: true,
   showGlow: true,
+  showPlanets: true,
   theme: 'cosmic',
   selectedAsteroid: null,
   asteroidPositions: new Map(),
   asteroidMeshes: new Map(),
+  planetPositions: new Map(),
+  planetMeshes: new Map(),
+  planetLabels: new Map(),
   orbitLines: [],
   constellationLines: [],
   labelSprites: []
@@ -99,15 +104,16 @@ const state = {
 // ============================================
 
 let scene, camera, renderer, composer, controls;
-let sun, earth, earthOrbit;
-let asteroidGroup, orbitGroup, constellationGroup, labelGroup;
+let sun, sunLabel;
+let asteroidGroup, orbitGroup, constellationGroup, labelGroup, planetGroup, planetOrbitGroup;
+let asteroidBeltMesh;
 let raycaster, mouse;
 
 function initThreeJS() {
   // Scene
   scene = new THREE.Scene();
   scene.background = new THREE.Color(CONFIG.colors.background);
-  scene.fog = new THREE.FogExp2(CONFIG.colors.background, 0.0015);
+  scene.fog = new THREE.FogExp2(CONFIG.colors.background, 0.001);
 
   // Camera
   camera = new THREE.PerspectiveCamera(
@@ -116,7 +122,7 @@ function initThreeJS() {
     0.1,
     5000
   );
-  camera.position.set(30, 20, 40);
+  camera.position.set(25, 18, 35);
 
   // Renderer
   renderer = new THREE.WebGLRenderer({
@@ -147,8 +153,8 @@ function initThreeJS() {
   controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.05;
-  controls.minDistance = 5;
-  controls.maxDistance = 200;
+  controls.minDistance = 3;
+  controls.maxDistance = 500;
   controls.enablePan = true;
 
   // Raycaster for interaction
@@ -160,7 +166,11 @@ function initThreeJS() {
   orbitGroup = new THREE.Group();
   constellationGroup = new THREE.Group();
   labelGroup = new THREE.Group();
+  planetGroup = new THREE.Group();
+  planetOrbitGroup = new THREE.Group();
 
+  scene.add(planetGroup);
+  scene.add(planetOrbitGroup);
   scene.add(asteroidGroup);
   scene.add(orbitGroup);
   scene.add(constellationGroup);
@@ -197,17 +207,14 @@ function createStarfield() {
     // Subtle color variations
     const colorChoice = Math.random();
     if (colorChoice < 0.7) {
-      // White stars
       colors[i3] = 0.9 + Math.random() * 0.1;
       colors[i3 + 1] = 0.9 + Math.random() * 0.1;
       colors[i3 + 2] = 0.95 + Math.random() * 0.05;
     } else if (colorChoice < 0.85) {
-      // Blue-ish stars
       colors[i3] = 0.7 + Math.random() * 0.2;
       colors[i3 + 1] = 0.8 + Math.random() * 0.2;
       colors[i3 + 2] = 1;
     } else {
-      // Yellow-ish stars
       colors[i3] = 1;
       colors[i3 + 1] = 0.9 + Math.random() * 0.1;
       colors[i3 + 2] = 0.7 + Math.random() * 0.2;
@@ -246,7 +253,7 @@ function createSun() {
   scene.add(sun);
 
   // Sun glow
-  const glowGeometry = new THREE.SphereGeometry(CONFIG.scale.sunSize * 2, 32, 32);
+  const glowGeometry = new THREE.SphereGeometry(CONFIG.scale.sunSize * 2.5, 32, 32);
   const glowMaterial = new THREE.ShaderMaterial({
     uniforms: {
       viewVector: { value: camera.position }
@@ -275,53 +282,237 @@ function createSun() {
   scene.add(sunGlow);
 
   // Sun light
-  const sunLight = new THREE.PointLight(0xffffee, 2, 300);
+  const sunLight = new THREE.PointLight(0xffffee, 2, 500);
   sunLight.position.set(0, 0, 0);
   scene.add(sunLight);
 
   // Ambient light
   const ambientLight = new THREE.AmbientLight(0x222244, 0.5);
   scene.add(ambientLight);
+
+  // Sun label
+  sunLabel = createTextLabel('SUN', '#ffdd00', 1.2);
+  sunLabel.position.set(0, CONFIG.scale.sunSize + 1.5, 0);
+  labelGroup.add(sunLabel);
 }
 
 // ============================================
-// EARTH
+// PLANETS
 // ============================================
 
-function createEarth() {
-  // Earth sphere
-  const earthGeometry = new THREE.SphereGeometry(CONFIG.scale.earthSize, 32, 32);
-  const earthMaterial = new THREE.MeshStandardMaterial({
-    color: CONFIG.colors.earth,
-    emissive: CONFIG.colors.earth,
-    emissiveIntensity: 0.3
-  });
-  earth = new THREE.Mesh(earthGeometry, earthMaterial);
-  scene.add(earth);
+function createPlanets() {
+  planets.forEach(planet => {
+    // Planet sphere
+    const size = planet.size * CONFIG.scale.planetSizeMultiplier;
+    const geometry = new THREE.SphereGeometry(size, 32, 32);
 
-  // Earth orbit path
-  const orbitPoints = generateOrbitPath(EARTH_ELEMENTS);
-  const orbitGeometry = new THREE.BufferGeometry();
-  const orbitPositions = [];
+    const color = new THREE.Color(planet.color);
+    const emissiveColor = new THREE.Color(planet.emissiveColor);
+
+    const material = new THREE.MeshStandardMaterial({
+      color: color,
+      emissive: emissiveColor,
+      emissiveIntensity: 0.4,
+      roughness: 0.7,
+      metalness: 0.1
+    });
+
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.userData = { planet, type: 'planet' };
+    planetGroup.add(mesh);
+    state.planetMeshes.set(planet.id, mesh);
+
+    // Add Saturn's rings
+    if (planet.id === 'saturn') {
+      const ringGeometry = new THREE.RingGeometry(size * 1.4, size * 2.2, 64);
+      const ringMaterial = new THREE.MeshBasicMaterial({
+        color: 0xc9b896,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.7
+      });
+      const ring = new THREE.Mesh(ringGeometry, ringMaterial);
+      ring.rotation.x = Math.PI / 2.2;
+      mesh.add(ring);
+    }
+
+    // Planet orbit path
+    createPlanetOrbit(planet);
+
+    // Planet label
+    const label = createTextLabel(planet.name.toUpperCase(), planet.color, 0.8);
+    label.userData = { planetId: planet.id };
+    labelGroup.add(label);
+    state.planetLabels.set(planet.id, label);
+  });
+}
+
+function createPlanetOrbit(planet) {
+  const orbitPoints = generateOrbitPath(planet, 360);
+  const geometry = new THREE.BufferGeometry();
+  const positions = [];
 
   orbitPoints.forEach(point => {
-    orbitPositions.push(
+    positions.push(
       point.x * CONFIG.scale.distance,
       point.z * CONFIG.scale.distance,
       point.y * CONFIG.scale.distance
     );
   });
 
-  orbitGeometry.setAttribute('position', new THREE.Float32BufferAttribute(orbitPositions, 3));
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
 
-  const orbitMaterial = new THREE.LineBasicMaterial({
-    color: 0x4fa5ff,
+  const material = new THREE.LineBasicMaterial({
+    color: planet.color,
     transparent: true,
-    opacity: 0.3
+    opacity: 0.25
   });
 
-  earthOrbit = new THREE.Line(orbitGeometry, orbitMaterial);
-  orbitGroup.add(earthOrbit);
+  const line = new THREE.Line(geometry, material);
+  line.userData = { planetId: planet.id };
+  planetOrbitGroup.add(line);
+}
+
+// ============================================
+// ASTEROID BELT VISUALIZATION
+// ============================================
+
+function createAsteroidBeltVisualization() {
+  // Create a torus to represent the asteroid belt region
+  const innerRadius = asteroidBelt.innerRadius * CONFIG.scale.distance;
+  const outerRadius = asteroidBelt.outerRadius * CONFIG.scale.distance;
+  const midRadius = (innerRadius + outerRadius) / 2;
+  const tubeRadius = (outerRadius - innerRadius) / 2;
+
+  // Create particle system for asteroid belt dust
+  const particleCount = 5000;
+  const geometry = new THREE.BufferGeometry();
+  const positions = new Float32Array(particleCount * 3);
+  const colors = new Float32Array(particleCount * 3);
+  const sizes = new Float32Array(particleCount);
+
+  for (let i = 0; i < particleCount; i++) {
+    const i3 = i * 3;
+
+    // Random position within the asteroid belt torus
+    const angle = Math.random() * Math.PI * 2;
+    const r = innerRadius + Math.random() * (outerRadius - innerRadius);
+    // Add some vertical spread based on inclination
+    const y = (Math.random() - 0.5) * 2 * asteroidBelt.thickness * CONFIG.scale.distance;
+
+    positions[i3] = r * Math.cos(angle);
+    positions[i3 + 1] = y;
+    positions[i3 + 2] = r * Math.sin(angle);
+
+    // Brownish colors for asteroid belt
+    colors[i3] = 0.5 + Math.random() * 0.2;
+    colors[i3 + 1] = 0.4 + Math.random() * 0.15;
+    colors[i3 + 2] = 0.3 + Math.random() * 0.1;
+
+    sizes[i] = 0.02 + Math.random() * 0.05;
+  }
+
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+
+  const material = new THREE.PointsMaterial({
+    size: 0.08,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.4,
+    sizeAttenuation: true
+  });
+
+  asteroidBeltMesh = new THREE.Points(geometry, material);
+  scene.add(asteroidBeltMesh);
+
+  // Add inner and outer boundary rings for clarity
+  createBeltBoundaryRing(innerRadius, 0x4a4030, 'INNER BELT EDGE (2.1 AU)');
+  createBeltBoundaryRing(outerRadius, 0x4a4030, 'OUTER BELT EDGE (3.3 AU)');
+
+  // Add a label for the asteroid belt
+  const beltLabel = createTextLabel('ASTEROID BELT', '#8b7355', 1.0);
+  beltLabel.position.set(midRadius * 0.7, 2, midRadius * 0.7);
+  labelGroup.add(beltLabel);
+}
+
+function createBeltBoundaryRing(radius, color, labelText) {
+  const segments = 128;
+  const geometry = new THREE.BufferGeometry();
+  const positions = [];
+
+  for (let i = 0; i <= segments; i++) {
+    const angle = (i / segments) * Math.PI * 2;
+    positions.push(
+      radius * Math.cos(angle),
+      0,
+      radius * Math.sin(angle)
+    );
+  }
+
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+
+  const material = new THREE.LineDashedMaterial({
+    color: color,
+    transparent: true,
+    opacity: 0.3,
+    dashSize: 0.5,
+    gapSize: 0.3
+  });
+
+  const ring = new THREE.Line(geometry, material);
+  ring.computeLineDistances();
+  orbitGroup.add(ring);
+}
+
+// ============================================
+// TEXT LABELS
+// ============================================
+
+function createTextLabel(text, color, scale = 1) {
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d');
+  canvas.width = 512;
+  canvas.height = 128;
+
+  context.fillStyle = 'rgba(0, 0, 0, 0)';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Add subtle background
+  context.fillStyle = 'rgba(0, 0, 0, 0.5)';
+  context.roundRect(10, 30, canvas.width - 20, 68, 8);
+  context.fill();
+
+  // Text with glow effect
+  context.font = 'bold 36px Orbitron, Arial, sans-serif';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+
+  // Glow
+  context.shadowColor = color;
+  context.shadowBlur = 15;
+  context.fillStyle = color;
+  context.fillText(text, canvas.width / 2, canvas.height / 2);
+
+  // Main text
+  context.shadowBlur = 0;
+  context.fillStyle = '#ffffff';
+  context.fillText(text, canvas.width / 2, canvas.height / 2);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.minFilter = THREE.LinearFilter;
+
+  const material = new THREE.SpriteMaterial({
+    map: texture,
+    transparent: true,
+    opacity: 0.9
+  });
+
+  const sprite = new THREE.Sprite(material);
+  sprite.scale.set(6 * scale, 1.5 * scale, 1);
+
+  return sprite;
 }
 
 // ============================================
@@ -330,9 +521,9 @@ function createEarth() {
 
 function createAsteroids() {
   asteroids.forEach(asteroid => {
-    // Asteroid mesh with glow
-    const size = CONFIG.scale.asteroidSize * (1 + Math.log10(Math.max(asteroid.diameter, 1)) * 0.3);
-    const geometry = new THREE.SphereGeometry(size, 16, 16);
+    // Asteroid mesh
+    const size = CONFIG.scale.asteroidSize * (1 + Math.log10(Math.max(asteroid.diameter, 1)) * 0.25);
+    const geometry = new THREE.SphereGeometry(size, 12, 12);
 
     const color = new THREE.Color(asteroid.color);
     const material = new THREE.MeshStandardMaterial({
@@ -344,21 +535,24 @@ function createAsteroids() {
     });
 
     const mesh = new THREE.Mesh(geometry, material);
-    mesh.userData = { asteroid };
+    mesh.userData = { asteroid, type: 'asteroid' };
     asteroidGroup.add(mesh);
     state.asteroidMeshes.set(asteroid.id, mesh);
 
-    // Orbit path
-    if (state.showOrbits) {
-      createOrbitPath(asteroid);
+    // Orbit path (only for larger asteroids)
+    if (asteroid.diameter > 100) {
+      createAsteroidOrbit(asteroid);
     }
 
     // Label
-    createLabel(asteroid);
+    const label = createTextLabel(asteroid.designation, asteroid.color, 0.5);
+    label.userData = { asteroidId: asteroid.id };
+    labelGroup.add(label);
+    state.labelSprites.push(label);
   });
 }
 
-function createOrbitPath(asteroid) {
+function createAsteroidOrbit(asteroid) {
   const orbitPoints = generateOrbitPath(asteroid, 180);
   const geometry = new THREE.BufferGeometry();
   const positions = [];
@@ -376,42 +570,13 @@ function createOrbitPath(asteroid) {
   const material = new THREE.LineBasicMaterial({
     color: asteroid.color,
     transparent: true,
-    opacity: 0.15
+    opacity: 0.12
   });
 
   const line = new THREE.Line(geometry, material);
   line.userData = { asteroidId: asteroid.id };
   orbitGroup.add(line);
   state.orbitLines.push(line);
-}
-
-function createLabel(asteroid) {
-  const canvas = document.createElement('canvas');
-  const context = canvas.getContext('2d');
-  canvas.width = 256;
-  canvas.height = 64;
-
-  context.fillStyle = 'rgba(0, 0, 0, 0)';
-  context.fillRect(0, 0, canvas.width, canvas.height);
-
-  context.font = 'bold 24px Orbitron, sans-serif';
-  context.fillStyle = '#ffffff';
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  context.fillText(asteroid.designation, canvas.width / 2, canvas.height / 2);
-
-  const texture = new THREE.CanvasTexture(canvas);
-  const material = new THREE.SpriteMaterial({
-    map: texture,
-    transparent: true,
-    opacity: 0.8
-  });
-
-  const sprite = new THREE.Sprite(material);
-  sprite.scale.set(4, 1, 1);
-  sprite.userData = { asteroidId: asteroid.id };
-  labelGroup.add(sprite);
-  state.labelSprites.push(sprite);
 }
 
 // ============================================
@@ -426,7 +591,7 @@ function createConstellationLines() {
     if (!fromAsteroid || !toAsteroid) return;
 
     const geometry = new THREE.BufferGeometry();
-    const positions = new Float32Array(6); // 2 vertices * 3 components
+    const positions = new Float32Array(6);
 
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
 
@@ -457,13 +622,31 @@ function createConstellationLines() {
 function updatePositions() {
   const jd = state.julianDate;
 
-  // Update Earth position
-  const earthPos = calculatePosition(EARTH_ELEMENTS, jd);
-  earth.position.set(
-    earthPos.x * CONFIG.scale.distance,
-    earthPos.z * CONFIG.scale.distance,
-    earthPos.y * CONFIG.scale.distance
-  );
+  // Update planet positions
+  planets.forEach(planet => {
+    const pos = calculatePosition(planet, jd);
+    state.planetPositions.set(planet.id, pos);
+
+    const mesh = state.planetMeshes.get(planet.id);
+    if (mesh) {
+      mesh.position.set(
+        pos.x * CONFIG.scale.distance,
+        pos.z * CONFIG.scale.distance,
+        pos.y * CONFIG.scale.distance
+      );
+    }
+
+    // Update planet label position
+    const label = state.planetLabels.get(planet.id);
+    if (label) {
+      const labelOffset = planet.size * CONFIG.scale.planetSizeMultiplier + 0.8;
+      label.position.set(
+        pos.x * CONFIG.scale.distance,
+        pos.z * CONFIG.scale.distance + labelOffset,
+        pos.y * CONFIG.scale.distance
+      );
+    }
+  });
 
   // Update asteroid positions
   asteroids.forEach(asteroid => {
@@ -480,16 +663,18 @@ function updatePositions() {
     }
   });
 
-  // Update label positions
+  // Update asteroid label positions
   state.labelSprites.forEach(sprite => {
     const asteroidId = sprite.userData.asteroidId;
-    const pos = state.asteroidPositions.get(asteroidId);
-    if (pos) {
-      sprite.position.set(
-        pos.x * CONFIG.scale.distance,
-        pos.z * CONFIG.scale.distance + 0.8,
-        pos.y * CONFIG.scale.distance
-      );
+    if (asteroidId) {
+      const pos = state.asteroidPositions.get(asteroidId);
+      if (pos) {
+        sprite.position.set(
+          pos.x * CONFIG.scale.distance,
+          pos.z * CONFIG.scale.distance + 0.6,
+          pos.y * CONFIG.scale.distance
+        );
+      }
     }
   });
 
@@ -516,12 +701,10 @@ function updatePositions() {
 // ============================================
 
 function updateUI() {
-  // Update date display
   const dateStr = `${state.currentDate.year}/${String(state.currentDate.month).padStart(2, '0')}/${String(state.currentDate.day).padStart(2, '0')}`;
   document.getElementById('display-date').textContent = dateStr;
   document.getElementById('julian-date').textContent = `JD ${state.julianDate.toFixed(1)}`;
 
-  // Update stats
   document.getElementById('asteroid-count').textContent = asteroids.length;
   document.getElementById('connection-count').textContent = constellationConnections.length;
 }
@@ -562,14 +745,40 @@ function onMouseClick(event) {
   mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
 
   raycaster.setFromCamera(mouse, camera);
-  const intersects = raycaster.intersectObjects(asteroidGroup.children);
 
-  if (intersects.length > 0) {
-    const asteroid = intersects[0].object.userData.asteroid;
+  // Check asteroids first
+  const asteroidIntersects = raycaster.intersectObjects(asteroidGroup.children);
+  if (asteroidIntersects.length > 0) {
+    const asteroid = asteroidIntersects[0].object.userData.asteroid;
     state.selectedAsteroid = asteroid;
     updateInfoPanel(asteroid);
     highlightAsteroid(asteroid);
+    return;
   }
+
+  // Check planets
+  const planetIntersects = raycaster.intersectObjects(planetGroup.children);
+  if (planetIntersects.length > 0) {
+    const planet = planetIntersects[0].object.userData.planet;
+    if (planet) {
+      showPlanetInfo(planet);
+    }
+  }
+}
+
+function showPlanetInfo(planet) {
+  const pos = state.planetPositions.get(planet.id);
+  const period = Math.pow(planet.a, 1.5);
+
+  document.getElementById('info-name').textContent = planet.name;
+  document.getElementById('info-distance').textContent = `${pos ? pos.distance.toFixed(3) : '--'} AU`;
+  document.getElementById('info-period').textContent = `${period.toFixed(2)} years`;
+  document.getElementById('info-eccentricity').textContent = planet.e.toFixed(4);
+  document.getElementById('info-inclination').textContent = `${planet.i.toFixed(2)}°`;
+  document.getElementById('info-diameter').textContent = `${planet.actualDiameter.toLocaleString()} km`;
+  document.getElementById('info-discovery').textContent = planet.description;
+
+  document.getElementById('info-panel').classList.add('visible');
 }
 
 function onMouseMove(event) {
@@ -577,13 +786,13 @@ function onMouseMove(event) {
   mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
 
   raycaster.setFromCamera(mouse, camera);
-  const intersects = raycaster.intersectObjects(asteroidGroup.children);
+  const asteroidIntersects = raycaster.intersectObjects(asteroidGroup.children);
+  const planetIntersects = raycaster.intersectObjects(planetGroup.children);
 
-  document.body.style.cursor = intersects.length > 0 ? 'pointer' : 'default';
+  document.body.style.cursor = (asteroidIntersects.length > 0 || planetIntersects.length > 0) ? 'pointer' : 'default';
 }
 
 function highlightAsteroid(asteroid) {
-  // Reset all asteroids
   state.asteroidMeshes.forEach((mesh, id) => {
     const a = asteroids.find(ast => ast.id === id);
     if (a) {
@@ -591,7 +800,6 @@ function highlightAsteroid(asteroid) {
     }
   });
 
-  // Highlight connected lines
   state.constellationLines.forEach(line => {
     const isConnected = line.userData.fromId === asteroid.id || line.userData.toId === asteroid.id;
     line.material.opacity = isConnected ? 1 : 0.3;
@@ -603,15 +811,12 @@ function highlightAsteroid(asteroid) {
 // ============================================
 
 function setupControls() {
-  // Date inputs
   document.getElementById('input-year').addEventListener('change', handleDateChange);
   document.getElementById('input-month').addEventListener('change', handleDateChange);
   document.getElementById('input-day').addEventListener('change', handleDateChange);
 
-  // Update button
   document.getElementById('update-date-btn').addEventListener('click', handleDateChange);
 
-  // Quick date buttons
   document.querySelectorAll('.quick-date-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const dateType = btn.dataset.date;
@@ -623,10 +828,8 @@ function setupControls() {
           day: now.getDate()
         };
       } else if (dateType === 'perihelion') {
-        // Earth's perihelion (early January)
         state.currentDate = { year: state.currentDate.year, month: 1, day: 3 };
       } else if (dateType === 'aphelion') {
-        // Earth's aphelion (early July)
         state.currentDate = { year: state.currentDate.year, month: 7, day: 4 };
       }
       syncDateInputs();
@@ -636,10 +839,10 @@ function setupControls() {
     });
   });
 
-  // Toggles
   document.getElementById('toggle-orbits').addEventListener('change', (e) => {
     state.showOrbits = e.target.checked;
     orbitGroup.visible = state.showOrbits;
+    planetOrbitGroup.visible = state.showOrbits;
   });
 
   document.getElementById('toggle-connections').addEventListener('change', (e) => {
@@ -657,7 +860,6 @@ function setupControls() {
     composer.passes[1].enabled = state.showGlow;
   });
 
-  // Theme buttons
   document.querySelectorAll('.color-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
@@ -668,15 +870,12 @@ function setupControls() {
     });
   });
 
-  // Animation controls - helper function to sync all play/pause buttons
   function updatePlayPauseState(isPlaying) {
     state.isPlaying = isPlaying;
 
-    // Update sidebar buttons
     document.getElementById('btn-play').classList.toggle('active', isPlaying);
     document.getElementById('btn-pause').classList.toggle('active', !isPlaying);
 
-    // Update date display buttons
     const stopBtn = document.getElementById('date-stop');
     const resumeBtn = document.getElementById('date-resume');
 
@@ -693,7 +892,6 @@ function setupControls() {
     }
   }
 
-  // Sidebar animation controls
   document.getElementById('btn-play').addEventListener('click', () => {
     updatePlayPauseState(true);
   });
@@ -702,7 +900,6 @@ function setupControls() {
     updatePlayPauseState(false);
   });
 
-  // Date display stop/resume controls
   document.getElementById('date-stop').addEventListener('click', () => {
     updatePlayPauseState(false);
   });
@@ -723,18 +920,15 @@ function setupControls() {
     updatePositions();
     updateUI();
 
-    // Reset camera
-    camera.position.set(30, 20, 40);
+    camera.position.set(25, 18, 35);
     controls.reset();
   });
 
-  // Speed slider
   document.getElementById('speed-slider').addEventListener('input', (e) => {
     state.timeSpeed = parseFloat(e.target.value);
     document.getElementById('speed-value').textContent = `${state.timeSpeed.toFixed(1)}x`;
   });
 
-  // Zoom controls
   document.getElementById('zoom-in').addEventListener('click', () => {
     camera.position.multiplyScalar(0.8);
   });
@@ -744,16 +938,14 @@ function setupControls() {
   });
 
   document.getElementById('zoom-reset').addEventListener('click', () => {
-    camera.position.set(30, 20, 40);
+    camera.position.set(25, 18, 35);
     controls.reset();
   });
 
-  // Info panel close
   document.getElementById('close-info').addEventListener('click', () => {
     document.getElementById('info-panel').classList.remove('visible');
     state.selectedAsteroid = null;
 
-    // Reset highlights
     state.asteroidMeshes.forEach(mesh => {
       mesh.material.emissiveIntensity = 0.5;
     });
@@ -762,7 +954,6 @@ function setupControls() {
     });
   });
 
-  // Instructions dismiss
   document.getElementById('dismiss-instructions').addEventListener('click', () => {
     document.getElementById('instructions').classList.add('hidden');
   });
@@ -799,10 +990,8 @@ function updateJulianDate() {
 function animate() {
   requestAnimationFrame(animate);
 
-  // Update controls
   controls.update();
 
-  // Time progression
   if (state.isPlaying) {
     state.julianDate += state.timeSpeed * 0.1;
     const date = julianDateToDate(state.julianDate);
@@ -812,12 +1001,16 @@ function animate() {
     updateUI();
   }
 
-  // Rotate sun
+  // Rotate sun slowly
   if (sun) {
     sun.rotation.y += 0.001;
   }
 
-  // Render with post-processing
+  // Slowly rotate asteroid belt for visual effect
+  if (asteroidBeltMesh) {
+    asteroidBeltMesh.rotation.y += 0.0001;
+  }
+
   if (state.showGlow) {
     composer.render();
   } else {
@@ -837,7 +1030,8 @@ async function init() {
     // Create scene elements
     createStarfield();
     createSun();
-    createEarth();
+    createPlanets();
+    createAsteroidBeltVisualization();
     createAsteroids();
     createConstellationLines();
 
@@ -863,6 +1057,9 @@ async function init() {
 
     // Start animation
     animate();
+
+    console.log('Asteroid Constellation Map initialized');
+    console.log('Orbital data source: NASA JPL Solar System Dynamics (ssd.jpl.nasa.gov)');
 
   } catch (error) {
     console.error('Initialization error:', error);

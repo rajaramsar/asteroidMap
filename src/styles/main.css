@@ -823,14 +823,19 @@ body {
   box-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
 }
 
-.legend-dot.earth {
-  background: #4fa5ff;
+.legend-dot.planet {
+  background: linear-gradient(135deg, #4fa5ff, #e27b58, #d4a574);
   box-shadow: 0 0 10px rgba(79, 165, 255, 0.5);
 }
 
 .legend-dot.asteroid {
   background: var(--primary);
   box-shadow: 0 0 10px var(--primary-glow);
+}
+
+.legend-dot.belt {
+  background: #8b7355;
+  box-shadow: 0 0 8px rgba(139, 115, 85, 0.5);
 }
 
 .legend-line {
