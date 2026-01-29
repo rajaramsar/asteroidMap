@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Asteroid Constellation Map</title>
+  <link rel="stylesheet" href="/src/styles/main.css">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Exo+2:wght@300;400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+  <!-- Loading Screen -->
+  <div id="loading-screen">
+    <div class="loader-container">
+      <div class="orbital-loader">
+        <div class="orbit orbit-1"></div>
+        <div class="orbit orbit-2"></div>
+        <div class="orbit orbit-3"></div>
+        <div class="core"></div>
+      </div>
+      <h2 class="loading-text">INITIALIZING ASTEROID MAP</h2>
+      <p class="loading-subtext">Calculating orbital trajectories...</p>
+    </div>
+  </div>
+
+  <!-- Main Container -->
+  <div id="app">
+    <!-- Three.js Canvas Container -->
+    <div id="canvas-container"></div>
+
+    <!-- Header -->
+    <header class="header">
+      <div class="logo">
+        <div class="logo-icon">
+          <svg viewBox="0 0 100 100" width="40" height="40">
+            <circle cx="50" cy="50" r="3" fill="#00f7ff"/>
+            <ellipse cx="50" cy="50" rx="20" ry="8" fill="none" stroke="#00f7ff" stroke-width="1" opacity="0.6"/>
+            <ellipse cx="50" cy="50" rx="35" ry="14" fill="none" stroke="#a855f7" stroke-width="1" opacity="0.4"/>
+            <ellipse cx="50" cy="50" rx="45" ry="18" fill="none" stroke="#f472b6" stroke-width="1" opacity="0.3"/>
+          </svg>
+        </div>
+        <div class="logo-text">
+          <h1>ASTEROID</h1>
+          <span>CONSTELLATION MAP</span>
+        </div>
+      </div>
+      <div class="header-stats" id="header-stats">
+        <div class="stat">
+          <span class="stat-value" id="asteroid-count">0</span>
+          <span class="stat-label">ASTEROIDS</span>
+        </div>
+        <div class="stat">
+          <span class="stat-value" id="connection-count">0</span>
+          <span class="stat-label">CONNECTIONS</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Control Panel -->
+    <aside class="control-panel">
+      <div class="panel-section">
+        <h3 class="section-title">
+          <span class="icon">&#x1F4C5;</span>
+          DATE SELECTOR
+        </h3>
+        <div class="date-input-group">
+          <div class="date-field">
+            <label>YEAR</label>
+            <input type="number" id="input-year" min="1900" max="2100" value="2024" class="date-input">
+          </div>
+          <div class="date-field">
+            <label>MONTH</label>
+            <input type="number" id="input-month" min="1" max="12" value="1" class="date-input">
+          </div>
+          <div class="date-field">
+            <label>DAY</label>
+            <input type="number" id="input-day" min="1" max="31" value="1" class="date-input">
+          </div>
+        </div>
+        <button id="update-date-btn" class="btn-primary">
+          <span class="btn-glow"></span>
+          UPDATE CONSTELLATION
+        </button>
+        <div class="quick-dates">
+          <button class="quick-date-btn" data-date="today">TODAY</button>
+          <button class="quick-date-btn" data-date="perihelion">PERIHELION</button>
+          <button class="quick-date-btn" data-date="aphelion">APHELION</button>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <h3 class="section-title">
+          <span class="icon">&#x2699;</span>
+          VISUALIZATION
+        </h3>
+        <div class="toggle-group">
+          <label class="toggle">
+            <input type="checkbox" id="toggle-orbits" checked>
+            <span class="toggle-slider"></span>
+            <span class="toggle-label">Show Orbits</span>
+          </label>
+          <label class="toggle">
+            <input type="checkbox" id="toggle-connections" checked>
+            <span class="toggle-slider"></span>
+            <span class="toggle-label">Constellation Lines</span>
+          </label>
+          <label class="toggle">
+            <input type="checkbox" id="toggle-labels" checked>
+            <span class="toggle-slider"></span>
+            <span class="toggle-label">Asteroid Names</span>
+          </label>
+          <label class="toggle">
+            <input type="checkbox" id="toggle-glow" checked>
+            <span class="toggle-slider"></span>
+            <span class="toggle-label">Glow Effects</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <h3 class="section-title">
+          <span class="icon">&#x1F308;</span>
+          THEME
+        </h3>
+        <div class="color-palette">
+          <button class="color-btn active" data-theme="cosmic" style="background: linear-gradient(135deg, #00f7ff, #a855f7)"></button>
+          <button class="color-btn" data-theme="nebula" style="background: linear-gradient(135deg, #f472b6, #7c3aed)"></button>
+          <button class="color-btn" data-theme="aurora" style="background: linear-gradient(135deg, #22c55e, #06b6d4)"></button>
+          <button class="color-btn" data-theme="solar" style="background: linear-gradient(135deg, #f59e0b, #ef4444)"></button>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <h3 class="section-title">
+          <span class="icon">&#x1F680;</span>
+          ANIMATION
+        </h3>
+        <div class="animation-controls">
+          <button id="btn-play" class="control-btn active">
+            <svg viewBox="0 0 24 24" width="20" height="20"><polygon points="5,3 19,12 5,21" fill="currentColor"/></svg>
+          </button>
+          <button id="btn-pause" class="control-btn">
+            <svg viewBox="0 0 24 24" width="20" height="20"><rect x="6" y="4" width="4" height="16" fill="currentColor"/><rect x="14" y="4" width="4" height="16" fill="currentColor"/></svg>
+          </button>
+          <button id="btn-reset" class="control-btn">
+            <svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z" fill="currentColor"/></svg>
+          </button>
+        </div>
+        <div class="speed-control">
+          <label>TIME SPEED</label>
+          <input type="range" id="speed-slider" min="0.1" max="10" step="0.1" value="1">
+          <span id="speed-value">1.0x</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Info Panel -->
+    <aside class="info-panel" id="info-panel">
+      <button class="close-panel" id="close-info">&times;</button>
+      <div class="asteroid-info">
+        <h2 id="info-name">Select an Asteroid</h2>
+        <div class="info-grid">
+          <div class="info-item">
+            <span class="info-label">DISTANCE FROM SUN</span>
+            <span class="info-value" id="info-distance">-- AU</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">ORBITAL PERIOD</span>
+            <span class="info-value" id="info-period">-- years</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">ECCENTRICITY</span>
+            <span class="info-value" id="info-eccentricity">--</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">INCLINATION</span>
+            <span class="info-value" id="info-inclination">--°</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">DIAMETER</span>
+            <span class="info-value" id="info-diameter">-- km</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">DISCOVERY</span>
+            <span class="info-value" id="info-discovery">--</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Current Date Display -->
+    <div class="current-date" id="current-date">
+      <span class="date-label">OBSERVING</span>
+      <span class="date-value" id="display-date">2024/01/01</span>
+      <span class="julian-date" id="julian-date">JD 2460310.5</span>
+    </div>
+
+    <!-- Legend -->
+    <div class="legend">
+      <div class="legend-item">
+        <span class="legend-dot sun"></span>
+        <span>Sun</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-dot earth"></span>
+        <span>Earth</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-dot asteroid"></span>
+        <span>Asteroid</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-line"></span>
+        <span>Constellation</span>
+      </div>
+    </div>
+
+    <!-- Zoom Controls -->
+    <div class="zoom-controls">
+      <button id="zoom-in" class="zoom-btn">+</button>
+      <button id="zoom-out" class="zoom-btn">−</button>
+      <button id="zoom-reset" class="zoom-btn">⟲</button>
+    </div>
+
+    <!-- Instructions -->
+    <div class="instructions" id="instructions">
+      <p>🖱️ Left-click + drag to rotate | Scroll to zoom | Right-click + drag to pan</p>
+      <button id="dismiss-instructions">Got it!</button>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
