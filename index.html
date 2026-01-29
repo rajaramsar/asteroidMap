@@ -189,9 +189,17 @@
 
     <!-- Current Date Display -->
     <div class="current-date" id="current-date">
-      <span class="date-label">OBSERVING</span>
-      <span class="date-value" id="display-date">2024/01/01</span>
-      <span class="julian-date" id="julian-date">JD 2460310.5</span>
+      <button class="date-control-btn" id="date-stop" title="Stop">
+        <svg viewBox="0 0 24 24" width="18" height="18"><rect x="6" y="4" width="4" height="16" fill="currentColor"/><rect x="14" y="4" width="4" height="16" fill="currentColor"/></svg>
+      </button>
+      <div class="date-info">
+        <span class="date-label">OBSERVING</span>
+        <span class="date-value" id="display-date">2024/01/01</span>
+        <span class="julian-date" id="julian-date">JD 2460310.5</span>
+      </div>
+      <button class="date-control-btn" id="date-resume" title="Resume">
+        <svg viewBox="0 0 24 24" width="18" height="18"><polygon points="5,3 19,12 5,21" fill="currentColor"/></svg>
+      </button>
     </div>
 
     <!-- Legend -->

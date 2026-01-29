@@ -709,10 +709,58 @@ body {
   background: var(--bg-panel);
   border: 1px solid var(--border-glow);
   border-radius: 12px;
-  padding: var(--space-md) var(--space-xl);
-  text-align: center;
+  padding: var(--space-md) var(--space-lg);
   z-index: 100;
   backdrop-filter: blur(20px);
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.date-info {
+  text-align: center;
+}
+
+.date-control-btn {
+  width: 44px;
+  height: 44px;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid var(--border-subtle);
+  border-radius: 50%;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--transition-normal);
+}
+
+.date-control-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: rgba(0, 247, 255, 0.1);
+  box-shadow: 0 0 20px var(--primary-glow);
+  transform: scale(1.1);
+}
+
+.date-control-btn:active {
+  transform: scale(0.95);
+}
+
+.date-control-btn.active {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: rgba(0, 247, 255, 0.2);
+  box-shadow: 0 0 15px var(--primary-glow);
+}
+
+#date-stop {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
+#date-resume {
+  color: var(--text-muted);
 }
 
 .date-label {

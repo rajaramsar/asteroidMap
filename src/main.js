@@ -668,17 +668,47 @@ function setupControls() {
     });
   });
 
-  // Animation controls
+  // Animation controls - helper function to sync all play/pause buttons
+  function updatePlayPauseState(isPlaying) {
+    state.isPlaying = isPlaying;
+
+    // Update sidebar buttons
+    document.getElementById('btn-play').classList.toggle('active', isPlaying);
+    document.getElementById('btn-pause').classList.toggle('active', !isPlaying);
+
+    // Update date display buttons
+    const stopBtn = document.getElementById('date-stop');
+    const resumeBtn = document.getElementById('date-resume');
+
+    if (isPlaying) {
+      stopBtn.style.color = 'var(--text-muted)';
+      stopBtn.style.borderColor = 'var(--border-subtle)';
+      resumeBtn.style.color = 'var(--primary)';
+      resumeBtn.style.borderColor = 'var(--primary)';
+    } else {
+      stopBtn.style.color = 'var(--primary)';
+      stopBtn.style.borderColor = 'var(--primary)';
+      resumeBtn.style.color = 'var(--text-muted)';
+      resumeBtn.style.borderColor = 'var(--border-subtle)';
+    }
+  }
+
+  // Sidebar animation controls
   document.getElementById('btn-play').addEventListener('click', () => {
-    state.isPlaying = true;
-    document.getElementById('btn-play').classList.add('active');
-    document.getElementById('btn-pause').classList.remove('active');
+    updatePlayPauseState(true);
   });
 
   document.getElementById('btn-pause').addEventListener('click', () => {
-    state.isPlaying = false;
-    document.getElementById('btn-pause').classList.add('active');
-    document.getElementById('btn-play').classList.remove('active');
+    updatePlayPauseState(false);
+  });
+
+  // Date display stop/resume controls
+  document.getElementById('date-stop').addEventListener('click', () => {
+    updatePlayPauseState(false);
+  });
+
+  document.getElementById('date-resume').addEventListener('click', () => {
+    updatePlayPauseState(true);
   });
 
   document.getElementById('btn-reset').addEventListener('click', () => {
