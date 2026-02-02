@@ -726,6 +726,16 @@ function updateInfoPanel(asteroid) {
   document.getElementById('info-diameter').textContent = `${asteroid.diameter} km`;
   document.getElementById('info-discovery').textContent = `${asteroid.discoveryYear} (${asteroid.discoverer})`;
 
+  // Show "Named For" field for asteroids
+  const namedForContainer = document.getElementById('info-named-for-container');
+  const namedForValue = document.getElementById('info-named-for');
+  if (asteroid.namedFor) {
+    namedForValue.textContent = asteroid.namedFor;
+    namedForContainer.style.display = 'block';
+  } else {
+    namedForContainer.style.display = 'none';
+  }
+
   document.getElementById('info-panel').classList.add('visible');
 }
 
@@ -777,6 +787,9 @@ function showPlanetInfo(planet) {
   document.getElementById('info-inclination').textContent = `${planet.i.toFixed(2)}°`;
   document.getElementById('info-diameter').textContent = `${planet.actualDiameter.toLocaleString()} km`;
   document.getElementById('info-discovery').textContent = planet.description;
+
+  // Hide "Named For" field for planets
+  document.getElementById('info-named-for-container').style.display = 'none';
 
   document.getElementById('info-panel').classList.add('visible');
 }

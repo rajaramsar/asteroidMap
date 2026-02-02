@@ -685,6 +685,10 @@ body {
   gap: var(--space-xs);
 }
 
+.info-item.full-width {
+  grid-column: 1 / -1;
+}
+
 .info-label {
   font-size: 0.6rem;
   letter-spacing: 1px;
