@@ -78,9 +78,9 @@ export const planets = [
     a: 1.00000261,
     e: 0.01671123,
     i: 0.00001531,
-    omega: 102.93768193,
-    Omega: -11.26064,
-    M0: 100.46457166,
+    omega: 102.93768193,   // = longitude of perihelion (node undefined for i~0)
+    Omega: 0.0,
+    M0: -2.47311027,       // L - varpi = 100.46457166 - 102.93768193
     epoch: J2000,
     n: 0.98560028,
     description: 'Our home planet'
@@ -96,9 +96,9 @@ export const planets = [
     a: 1.52371034,
     e: 0.09339410,
     i: 1.84969142,
-    omega: -73.50272564,
+    omega: -73.50316850,
     Omega: 49.55953891,
-    M0: -4.55343205,
+    M0: 19.39019754,       // L - varpi = -4.55343205 - (-23.94362959)
     epoch: J2000,
     n: 0.52402068,
     description: 'The Red Planet, has largest volcano'
@@ -132,9 +132,9 @@ export const planets = [
     a: 9.53667594,
     e: 0.05386179,
     i: 2.48599187,
-    omega: -21.06855086,
+    omega: -21.06354617,
     Omega: 113.66242448,
-    M0: 317.51238808,
+    M0: 317.35536592,
     epoch: J2000,
     n: 0.03349791,
     description: 'Famous ring system'
@@ -150,9 +150,9 @@ export const planets = [
     a: 19.18916464,
     e: 0.04725744,
     i: 0.77263783,
-    omega: 96.99885784,
+    omega: 96.93735127,
     Omega: 74.01692503,
-    M0: 142.23863682,
+    M0: 142.28382821,
     epoch: J2000,
     n: 0.01176905,
     description: 'Rotates on its side'
@@ -168,9 +168,9 @@ export const planets = [
     a: 30.06992276,
     e: 0.00859048,
     i: 1.77004347,
-    omega: -86.81999661,
+    omega: -86.81946347,
     Omega: 131.78422574,
-    M0: -86.75034280,
+    M0: -100.08479196,     // L - varpi = -55.12002969 - 44.96476227
     epoch: J2000,
     n: 0.00606020,
     description: 'Windiest planet, deep blue color'
@@ -192,9 +192,9 @@ export const dwarfPlanets = [
     a: 39.48211675,
     e: 0.24882730,
     i: 17.14001206,
-    omega: 113.76349379,
+    omega: 113.76497945,
     Omega: 110.30393684,
-    M0: 14.53163050,
+    M0: 14.86012204,
     epoch: J2000,
     n: 0.00397460,
     description: 'Dwarf planet, Kuiper Belt'

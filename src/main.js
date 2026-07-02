@@ -723,8 +723,11 @@ function updateInfoPanel(asteroid) {
   document.getElementById('info-period').textContent = `${period.toFixed(2)} years`;
   document.getElementById('info-eccentricity').textContent = asteroid.e.toFixed(4);
   document.getElementById('info-inclination').textContent = `${asteroid.i.toFixed(2)}°`;
-  document.getElementById('info-diameter').textContent = `${asteroid.diameter} km`;
-  document.getElementById('info-discovery').textContent = `${asteroid.discoveryYear} (${asteroid.discoverer})`;
+  document.getElementById('info-diameter').textContent = `~${asteroid.diameter} km (est.)`;
+  const discovery = asteroid.discoverer
+    ? `${asteroid.discoveryYear} (${asteroid.discoverer})`
+    : `${asteroid.discoveryYear} — ${asteroid.provisional || ''}`;
+  document.getElementById('info-discovery').textContent = discovery;
 
   // Show "Named For" field for asteroids
   const namedForContainer = document.getElementById('info-named-for-container');

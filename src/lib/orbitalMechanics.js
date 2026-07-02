@@ -264,12 +264,12 @@ export function distance3D(p1, p2) {
  */
 export const EARTH_ELEMENTS = {
   name: 'Earth',
-  a: 1.00000011,      // Semi-major axis (AU)
-  e: 0.01671022,      // Eccentricity
-  i: 0.00005,         // Inclination (degrees)
-  omega: 102.93768,   // Argument of perihelion (degrees)
-  Omega: -11.26064,   // Longitude of ascending node (degrees)
-  M0: 100.46435,      // Mean anomaly at epoch (degrees)
+  a: 1.00000261,      // Semi-major axis (AU)
+  e: 0.01671123,      // Eccentricity
+  i: 0.00001531,      // Inclination (degrees)
+  omega: 102.93768193, // Longitude of perihelion (node undefined for i~0)
+  Omega: 0.0,         // Longitude of ascending node (degrees)
+  M0: -2.47311027,    // Mean anomaly at epoch (degrees) = L - varpi
   epoch: J2000,       // Epoch (J2000)
-  n: 0.9856091        // Mean motion (degrees/day)
+  n: 0.98560028       // Mean motion (degrees/day)
 };
